@@ -1,0 +1,107 @@
+<UserControl x:Class="HyperSwapStudio.WPF.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:HyperSwapStudio.WPF.Controls"
+             xmlns:conv="clr-namespace:HyperSwapStudio.WPF.Converters">
+  <UserControl.Resources>
+    <conv:NullToVisibilityConverter x:Key="N2V"/>
+    <conv:InverseBoolConverter x:Key="Inv"/>
+  </UserControl.Resources>
+  <Grid Margin="20">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="130"/>
+    </Grid.RowDefinitions>
+
+    <StackPanel Grid.Row="0" Margin="0,0,0,10">
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+        <TextBlock Text="HyperSwap Studio" FontSize="26" FontWeight="Bold" Foreground="{StaticResource AccentHoverBrush}" Margin="0,0,16,0"/>
+        <TextBlock Text="Local, real-time face swap for streaming" Style="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="0,0,0,5"/>
+      </StackPanel>
+      <WrapPanel VerticalAlignment="Center" HorizontalAlignment="Left">
+        <StackPanel Margin="0,0,10,0">
+          <TextBlock Text="Camera" Style="{StaticResource Muted}" FontSize="11"/>
+          <ComboBox Width="130" ItemsSource="{Binding Cameras}" SelectedItem="{Binding SelectedCamera}" IsEnabled="{Binding IsActive, Converter={StaticResource Inv}}"/>
+        </StackPanel>
+        <StackPanel Margin="0,0,10,0">
+          <TextBlock Text="Source face" Style="{StaticResource Muted}" FontSize="11"/>
+          <ComboBox Width="150" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" DisplayMemberPath="Name"/>
+        </StackPanel>
+        <StackPanel Margin="0,0,14,0">
+          <TextBlock Text="Preset" Style="{StaticResource Muted}" FontSize="11"/>
+          <ComboBox Width="120" ItemsSource="{Binding Presets}" SelectedItem="{Binding SelectedPreset}"/>
+        </StackPanel>
+        <Button Content="▶ Start processing" Command="{Binding StartCommand}" VerticalAlignment="Bottom"/>
+        <Button Content="Camera preview" Command="{Binding PreviewCommand}" Style="{StaticResource Secondary}" VerticalAlignment="Bottom"/>
+        <Button Content="■ Stop" Command="{Binding StopCommand}" Style="{StaticResource Danger}" VerticalAlignment="Bottom"/>
+        <Button Content="Output window" Command="{Binding ToggleOutputWindowCommand}" Style="{StaticResource Secondary}" VerticalAlignment="Bottom" Margin="0"/>
+      </WrapPanel>
+    </StackPanel>
+
+    <WrapPanel Grid.Row="1" Margin="0,0,0,10">
+      <c:StatusChip Text="{Binding ProviderText, StringFormat='Provider: {0}'}" State="{Binding ProviderState}"/>
+      <c:StatusChip Text="{Binding ModelStatus}" State="{Binding ModelState}"/>
+      <c:StatusChip Text="{Binding CameraStatus}" State="{Binding CameraHealth}"/>
+      <c:StatusChip Text="{Binding ObsStatus}" State="{Binding ObsState}"/>
+      <c:StatusChip Text="{Binding PipelineText, StringFormat='Pipeline: {0}'}"/>
+    </WrapPanel>
+
+    <Grid Grid.Row="2">
+      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <Border Style="{StaticResource Card}" Padding="8">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+          <TextBlock Text="Camera (raw)" Style="{StaticResource H2}"/>
+          <Border Grid.Row="1" Background="Black" CornerRadius="6">
+            <Grid>
+              <Image Source="{Binding Frames.RawImage}" Stretch="Uniform"/>
+              <TextBlock Text="No video" Style="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                         Visibility="{Binding Frames.RawImage, Converter={StaticResource N2V}, ConverterParameter=invert}"/>
+            </Grid>
+          </Border>
+        </Grid>
+      </Border>
+      <Border Grid.Column="2" Style="{StaticResource Card}" Padding="8">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+          <TextBlock Text="AI output (what OBS sees)" Style="{StaticResource H2}"/>
+          <Border Grid.Row="1" Background="Black" CornerRadius="6">
+            <Grid>
+              <Image Source="{Binding Frames.ProcessedImage}" Stretch="Uniform"/>
+              <TextBlock Text="Start processing to see the swapped output" Style="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                         Visibility="{Binding Frames.ProcessedImage, Converter={StaticResource N2V}, ConverterParameter=invert}"/>
+            </Grid>
+          </Border>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <UniformGrid Grid.Row="3" Columns="7" Margin="0,12,0,0">
+      <c:MetricTile Label="Mouth opening (live)" Value="{Binding MouthOpen}"/>
+      <c:MetricTile Label="Swapped-face age" Value="{Binding SwapAge}"/>
+      <c:MetricTile Label="Frame processing" Value="{Binding FrameMs}"/>
+      <c:MetricTile Label="Capture FPS" Value="{Binding CaptureFps}"/>
+      <c:MetricTile Label="Output FPS" Value="{Binding OutputFps}"/>
+      <c:MetricTile Label="Swaps / second" Value="{Binding InferenceFps}"/>
+      <c:MetricTile Label="Inference avg" Value="{Binding InferenceAvg}"/>
+      <c:MetricTile Label="Inference p95" Value="{Binding InferenceP95}"/>
+      <c:MetricTile Label="End-to-end latency" Value="{Binding EndToEnd}"/>
+      <c:MetricTile Label="CPU" Value="{Binding Cpu}"/>
+      <c:MetricTile Label="GPU" Value="{Binding Gpu}"/>
+      <c:MetricTile Label="GPU memory" Value="{Binding GpuMemory}"/>
+      <c:MetricTile Label="App memory" Value="{Binding AppMemory}"/>
+      <c:MetricTile Label="Dropped frames" Value="{Binding Dropped}"/>
+    </UniformGrid>
+
+    <Border Grid.Row="4" Style="{StaticResource Card}" Padding="10">
+      <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+        <TextBlock Text="Status and errors" Style="{StaticResource H2}"/>
+        <ListBox Grid.Row="1" ItemsSource="{Binding Messages}" BorderThickness="0" Background="Transparent">
+          <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="12"/></DataTemplate></ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>
+
+

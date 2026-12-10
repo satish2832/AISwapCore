@@ -1,0 +1,42 @@
+<Window x:Class="HyperSwapStudio.WPF.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:HyperSwapStudio.WPF.ViewModels"
+        xmlns:v="clr-namespace:HyperSwapStudio.WPF.Views"
+        Title="HyperSwap Studio" Width="1360" Height="860" MinWidth="1100" MinHeight="700" Background="{StaticResource BgBrush}" WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <DataTemplate DataType="{x:Type vm:DashboardViewModel}"><v:DashboardView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:FaceProfilesViewModel}"><v:FaceProfilesView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ModelsViewModel}"><v:ModelsView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:CameraSettingsViewModel}"><v:CameraSettingsView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:VideoSettingsViewModel}"><v:VideoSettingsView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:InferenceSettingsViewModel}"><v:InferenceSettingsView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ObsViewModel}"><v:ObsView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:PerformanceViewModel}"><v:PerformanceView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:AppSettingsViewModel}"><v:AppSettingsView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:LogsViewModel}"><v:LogsView/></DataTemplate>
+    </Window.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrushK}" BorderThickness="0,0,1,0">
+            <DockPanel Margin="12">
+                <StackPanel DockPanel.Dock="Top" Margin="8,10,0,20">
+                    <TextBlock Text="HYPERSWAP" FontSize="18" FontWeight="Black" Foreground="{StaticResource AccentHoverBrush}"/>
+                    <TextBlock Text="STUDIO" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}"/>
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Bottom" Text="Local processing · nothing leaves this PC" Style="{StaticResource Muted}" FontSize="11" Margin="8,10,0,0"/>
+                <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Current}" BorderThickness="0" Background="Transparent">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Glyph}" Width="26" FontSize="15"/>
+                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+        <ContentControl Grid.Column="1" Content="{Binding Current.ViewModel}"/>
+    </Grid>
+</Window>

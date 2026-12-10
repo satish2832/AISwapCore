@@ -1,0 +1,38 @@
+<UserControl x:Class="HyperSwapStudio.WPF.Views.PerformanceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="24" MaxWidth="900" HorizontalAlignment="Left">
+      <TextBlock Text="Performance Monitor" Style="{StaticResource H1}"/>
+      <Border Style="{StaticResource Card}" Margin="0,0,0,14"><TextBlock Text="{Binding Summary}"/></Border>
+      <WrapPanel>
+        <Border Style="{StaticResource Card}" Margin="0,0,12,12" Width="340">
+          <StackPanel><TextBlock Text="Output FPS (last 60 s)" Style="{StaticResource H2}"/>
+            <Border Background="#121722" Height="84"><Polyline Points="{Binding OutputFpsLine}" Stroke="{StaticResource GoodBrush}" StrokeThickness="2"/></Border></StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}" Margin="0,0,12,12" Width="340">
+          <StackPanel><TextBlock Text="Swap latency, avg ms" Style="{StaticResource H2}"/>
+            <Border Background="#121722" Height="84"><Polyline Points="{Binding InferenceMsLine}" Stroke="{StaticResource WarnBrush}" StrokeThickness="2"/></Border></StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}" Margin="0,0,12,12" Width="340">
+          <StackPanel><TextBlock Text="End-to-end latency, ms" Style="{StaticResource H2}"/>
+            <Border Background="#121722" Height="84"><Polyline Points="{Binding LatencyLine}" Stroke="{StaticResource AccentHoverBrush}" StrokeThickness="2"/></Border></StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}" Margin="0,0,12,12" Width="340">
+          <StackPanel><TextBlock Text="System CPU %" Style="{StaticResource H2}"/>
+            <Border Background="#121722" Height="84"><Polyline Points="{Binding CpuLine}" Stroke="{StaticResource BadBrush}" StrokeThickness="2"/></Border></StackPanel>
+        </Border>
+      </WrapPanel>
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="{Binding CpuPercent, StringFormat='System CPU: {0:F0} %'}"/>
+          <ProgressBar Value="{Binding CpuPercent}" Maximum="100" Margin="0,4,0,10"/>
+          <TextBlock Text="{Binding GpuText}"/>
+          <ProgressBar Value="{Binding GpuPercent}" Maximum="100" Margin="0,4,0,10"/>
+          <TextBlock Text="{Binding MemoryMb, StringFormat='Application memory: {0:F0} MB'}"/>
+          <TextBlock Text="{Binding InitText, StringFormat='Model initialisation: {0}'}" Margin="0,8,0,0"/>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

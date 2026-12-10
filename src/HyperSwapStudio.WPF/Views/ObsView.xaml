@@ -1,0 +1,59 @@
+<UserControl x:Class="HyperSwapStudio.WPF.Views.ObsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:HyperSwapStudio.WPF.Converters">
+  <UserControl.Resources><conv:StatusBrushConverter x:Key="SB"/></UserControl.Resources>
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="24" MaxWidth="760" HorizontalAlignment="Left">
+      <TextBlock Text="OBS Integration" Style="{StaticResource H1}"/>
+      <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+        <StackPanel>
+          <TextBlock Text="1 · Output window (video source for OBS)" Style="{StaticResource H2}"/>
+          <TextBlock Text="{Binding WindowCaptureSteps}" Style="{StaticResource Muted}" Margin="0,0,0,10"/>
+          <Button Content="Open / close output window" Command="{Binding ToggleOutputWindowCommand}" HorizontalAlignment="Left"/>
+        </StackPanel>
+      </Border>
+      <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+        <StackPanel>
+          <TextBlock Text="Audio and lip sync" Style="{StaticResource H2}"/>
+          <TextBlock Text="{Binding AudioSyncAdvice}" Style="{StaticResource Muted}"/>
+        </StackPanel>
+      </Border>
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="2 · Control OBS (optional, obs-websocket v5)" Style="{StaticResource H2}"/>
+          <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,8" Text="In OBS: Tools, WebSocket Server Settings, Enable. Use the same port and password here. The password is stored encrypted for your Windows account."/>
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+            <StackPanel Margin="0,0,10,0"><TextBlock Text="Host" Style="{StaticResource Muted}" FontSize="11"/><TextBox Width="160" Text="{Binding Host, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+            <StackPanel Margin="0,0,10,0"><TextBlock Text="Port" Style="{StaticResource Muted}" FontSize="11"/><TextBox Width="80" Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+            <StackPanel>
+              <TextBlock Text="{Binding HasSavedPassword, StringFormat='Password (saved: {0}; empty keeps it)'}" Style="{StaticResource Muted}" FontSize="11"/>
+              <PasswordBox x:Name="Pwd" Width="220" PasswordChanged="OnPasswordChanged"/>
+            </StackPanel>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <Button Content="Connect" Command="{Binding ConnectCommand}"/>
+            <Button Content="Disconnect" Command="{Binding DisconnectCommand}" Style="{StaticResource Secondary}"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+            <Ellipse Width="9" Height="9" Margin="0,0,8,0" Fill="{Binding StatusState, Converter={StaticResource SB}}"/>
+            <TextBlock Text="{Binding StatusText}"/>
+          </StackPanel>
+          <TextBlock Text="{Binding Message}" Foreground="{StaticResource BadBrush}" Margin="0,6,0,0"/>
+          <Separator Margin="0,12" Background="{StaticResource BorderBrushK}"/>
+          <TextBlock Text="{Binding CurrentScene, StringFormat='Current scene: {0}'}"/>
+          <StackPanel Orientation="Horizontal" Margin="0,6,0,10">
+            <ComboBox Width="260" ItemsSource="{Binding Scenes}" SelectedItem="{Binding SelectedScene}" Margin="0,0,8,0"/>
+            <Button Content="Switch scene" Command="{Binding SwitchSceneCommand}" Style="{StaticResource Secondary}"/>
+            <Button Content="Refresh" Command="{Binding RefreshScenesCommand}" Style="{StaticResource Secondary}"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <Button Content="Start streaming" Command="{Binding StartStreamCommand}"/>
+            <Button Content="Stop streaming" Command="{Binding StopStreamCommand}" Style="{StaticResource Danger}"/>
+            <TextBlock Text="{Binding Streaming, StringFormat='Live: {0}'}" VerticalAlignment="Center" Style="{StaticResource Muted}"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

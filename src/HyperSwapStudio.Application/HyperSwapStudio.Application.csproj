@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
+    <ProjectReference Include="..\HyperSwapStudio.Core\HyperSwapStudio.Core.csproj" />
+    <ProjectReference Include="..\HyperSwapStudio.AI\HyperSwapStudio.AI.csproj" />
+    <ProjectReference Include="..\HyperSwapStudio.Infrastructure\HyperSwapStudio.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

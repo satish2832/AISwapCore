@@ -1,0 +1,53 @@
+# Build & IDE outputs
+bin/
+obj/
+.vs/
+.vscode/
+artifacts/
+*.user
+*.suo
+*.cache
+*.log
+TestResults/
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# AI model weights & large binary assets (not redistributed — see docs/MODEL_SETUP.md & Documentation/ALPHAFACE_SETUP.md)
+*.onnx
+*.hash
+*.pt
+*.pth
+*.ckpt
+*.bin
+*.npy
+*.npz
+*.safetensors
+*.zip
+*.7z
+*.tar.gz
+*.avi
+*.mp4
+*.mov
+*.mkv
+
+# Local research dumps, third-party reference pulls & temporary validation runs
+research/models/
+research/alphaface_models/
+research/raw/
+research/alphaface_raw/
+research/e2e/
+research/spike/
+research/spike_dml/
+research/soak_result.txt
+research/images/out_*.png
+research/images/expr_out_*.png
+research/images/quality_montage.png
+
+# User data / secrets
+settings.json
+*.pfx
+*.snk

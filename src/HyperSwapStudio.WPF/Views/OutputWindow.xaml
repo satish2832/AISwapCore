@@ -1,0 +1,8 @@
+<Window x:Class="HyperSwapStudio.WPF.Views.OutputWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="HyperSwap Output" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="True"
+        Background="Black" UseLayoutRounding="True" SnapsToDevicePixels="True" WindowStartupLocation="Manual">
+    <!-- Intentionally contains ONLY the processed video: no controls, overlays or text, so OBS Window Capture shows a clean picture. -->
+    <Image x:Name="Picture" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality"/>
+</Window>

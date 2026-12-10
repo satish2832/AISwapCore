@@ -1,0 +1,73 @@
+<UserControl x:Class="HyperSwapStudio.WPF.Views.FaceProfilesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:HyperSwapStudio.WPF.Converters">
+  <UserControl.Resources><conv:StatusBrushConverter x:Key="SB"/></UserControl.Resources>
+  <Grid Margin="24">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition Width="20"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Top" Text="Face Profiles" Style="{StaticResource H1}"/>
+      <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" Style="{StaticResource Muted}" Text="Stored only on this computer. Images and embeddings are never uploaded."/>
+      <ListBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding Selected}">
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <StackPanel>
+              <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding CreatedUtc, StringFormat='Added {0:d}'}" Style="{StaticResource Muted}" FontSize="11"/>
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+      <StackPanel>
+        <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+          <StackPanel>
+            <TextBlock Text="Selected profile" Style="{StaticResource H2}"/>
+            <StackPanel Orientation="Horizontal">
+              <Border Background="Black" CornerRadius="6" Width="170" Height="170" Margin="0,0,16,0"><Image Source="{Binding SelectedImage}" Stretch="Uniform"/></Border>
+              <StackPanel VerticalAlignment="Top" Width="260">
+                <TextBlock Text="{Binding ActiveName, StringFormat='Active profile: {0}'}" Style="{StaticResource Muted}" Margin="0,0,0,8"/>
+                <Button Content="Use this profile" Command="{Binding SetActiveCommand}" HorizontalAlignment="Left" Margin="0,0,0,8"/>
+                <Button Content="Add another photo of this person…" Command="{Binding AddPhotoCommand}" Style="{StaticResource Secondary}" HorizontalAlignment="Left" Margin="0,0,0,4"/>
+                <TextBlock Text="{Binding PhotoInfo}" Style="{StaticResource Muted}" FontSize="11" Margin="0,0,0,8"/>
+                <TextBox Text="{Binding RenameTo, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"/>
+                <StackPanel Orientation="Horizontal">
+                  <Button Content="Rename" Command="{Binding RenameCommand}" Style="{StaticResource Secondary}"/>
+                  <Button Content="Delete" Command="{Binding DeleteCommand}" Style="{StaticResource Danger}"/>
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="Import a new source face" Style="{StaticResource H2}"/>
+            <Button Content="Choose image…" Command="{Binding BrowseCommand}" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+              <StackPanel Margin="0,0,16,0">
+                <TextBlock Text="Photo" Style="{StaticResource Muted}" FontSize="11"/>
+                <Border Background="Black" CornerRadius="6" Width="200" Height="200"><Image Source="{Binding CandidateImage}" Stretch="Uniform"/></Border>
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Text="Aligned face (what the model sees)" Style="{StaticResource Muted}" FontSize="11"/>
+                <Border Background="Black" CornerRadius="6" Width="200" Height="200"><Image Source="{Binding AlignedImage}" Stretch="Uniform"/></Border>
+              </StackPanel>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+              <Ellipse Width="9" Height="9" Margin="0,5,8,0" VerticalAlignment="Top" Fill="{Binding ValidationState, Converter={StaticResource SB}}"/>
+              <TextBlock Text="{Binding ValidationText}" MaxWidth="560"/>
+            </StackPanel>
+            <TextBlock Text="Profile name" Style="{StaticResource Muted}" FontSize="11"/>
+            <StackPanel Orientation="Horizontal">
+              <TextBox Width="260" Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,10,0"/>
+              <Button Content="Save profile" Command="{Binding SaveCommand}"/>
+            </StackPanel>
+            <TextBlock Margin="0,10,0,0" Style="{StaticResource Muted}" Text="Use a sharp, front-facing, well-lit photo of a person who consented. The saved copy has all metadata (EXIF/GPS) removed."/>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
+

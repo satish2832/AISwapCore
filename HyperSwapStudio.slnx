@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HyperSwapStudio.AI/HyperSwapStudio.AI.csproj" />
+    <Project Path="src/HyperSwapStudio.Application/HyperSwapStudio.Application.csproj" />
+    <Project Path="src/HyperSwapStudio.Core/HyperSwapStudio.Core.csproj" />
+    <Project Path="src/HyperSwapStudio.Infrastructure/HyperSwapStudio.Infrastructure.csproj" />
+    <Project Path="src/HyperSwapStudio.WPF/HyperSwapStudio.WPF.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HyperSwapStudio.Tests/HyperSwapStudio.Tests.csproj" />
+  </Folder>
+</Solution>
