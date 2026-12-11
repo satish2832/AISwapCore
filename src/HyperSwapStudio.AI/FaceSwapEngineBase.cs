@@ -84,10 +84,10 @@ public abstract class FaceSwapEngineBase : IFaceSwapEngine
             _models.EnsureReady(_config.SwapModelName);
             _provider = provider;
             bool cpu = provider.Kind == ProviderKind.Cpu;
-            bool dml = provider.Kind == ProviderKind.DirectMl;
-            // On DirectML, the swap model owns the DX12 GPU while dynamic-shape / lightweight aux models run on the idle CPU.
+            bool splitAux = provider.Kind is ProviderKind.DirectMl or ProviderKind.OpenVino;
+            // On DirectML / OpenVINO, the swap model owns the GPU while dynamic-shape / lightweight aux models run on the idle CPU.
             IInferenceProvider auxProvider = provider;
-            if (dml)
+            if (splitAux)
             {
                 _auxCpuProvider = new CpuInferenceProvider(Log);
                 await _auxCpuProvider.InitializeAsync(ct);

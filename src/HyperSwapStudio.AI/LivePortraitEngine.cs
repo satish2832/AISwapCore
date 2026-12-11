@@ -188,10 +188,10 @@ public sealed class LivePortraitEngine : IFaceSwapEngine
         {
             _models.EnsureReady(_config.SwapModelName);
             bool cpu = provider.Kind == ProviderKind.Cpu;
-            bool dml = provider.Kind == ProviderKind.DirectMl;
+            bool splitAux = provider.Kind is ProviderKind.DirectMl or ProviderKind.OpenVino;
 
             IInferenceProvider auxProvider = provider;
-            if (dml)
+            if (splitAux)
             {
                 _auxCpuProvider = new CpuInferenceProvider(_log);
                 await _auxCpuProvider.InitializeAsync(ct).ConfigureAwait(false);
@@ -206,24 +206,34 @@ public sealed class LivePortraitEngine : IFaceSwapEngine
             _motionModel = await provider.LoadModelAsync(_models.PathOf(ModelManager.LivePortraitMotionExtractor), heavyOpts, ct).ConfigureAwait(false);
             // The stitcher is a tiny 0.18 MB MLP (~0.3 ms on CPU); keeping it on CPU avoids GPU dispatch overhead.
             _stitcherModel = await auxProvider.LoadModelAsync(_models.PathOf(ModelManager.LivePortraitStitcher), new ModelLoadOptions(auxCpu ? 2 : 0, true, CoreClass.Any), ct).ConfigureAwait(false);
-            _generatorModel = await provider.LoadModelAsync(_models.PathOf(ModelManager.LivePortraitGenerator), heavyOpts, ct).ConfigureAwait(false);
 
-            var parserPath = _models.PathOf(ModelManager.FaceParserModel);
-            if (File.Exists(parserPath))
+            var genPath = _models.PathOf(ModelManager.LivePortraitGenerator);
+            if (provider.Kind == ProviderKind.OpenVino)
+            {
+                var ovGenPath = _models.PathOf(ModelManager.LivePortraitGeneratorOpenVino);
+                if (File.Exists(ovGenPath)) genPath = ovGenPath;
+            }
+            _generatorModel = await provider.LoadModelAsync(genPath, heavyOpts, ct).ConfigureAwait(false);
+
+            // Prefer fast bisenet_resnet_18 (~7.7 ms on OpenVINO GPU), falling back to bisenet_resnet_34.
+            string? parserName = File.Exists(_models.PathOf(ModelManager.FaceParserFastModel))
+                ? ModelManager.FaceParserFastModel
+                : File.Exists(_models.PathOf(ModelManager.FaceParserModel)) ? ModelManager.FaceParserModel : null;
+            if (parserName is not null)
             {
                 try
                 {
-                    var pm = await provider.LoadModelAsync(parserPath, heavyOpts, ct).ConfigureAwait(false);
+                    var pm = await provider.LoadModelAsync(_models.PathOf(parserName), heavyOpts, ct).ConfigureAwait(false);
                     _parser = new FaceParser(pm);
-                    _log.LogInformation("Face parser {Model} loaded on {Provider} for live-background compositing", ModelManager.FaceParserModel, provider.GetProviderInfo().DisplayName);
+                    _log.LogInformation("Face parser {Model} loaded on {Provider} for live-background compositing", parserName, provider.GetProviderInfo().DisplayName);
                 }
                 catch (Exception ex) when (ex is HyperSwapException)
                 {
                     _parser = null;
-                    _log.LogWarning(ex, "Face parser {Model} could not be loaded; LivePortrait will render on the source portrait canvas", ModelManager.FaceParserModel);
+                    _log.LogWarning(ex, "Face parser {Model} could not be loaded; LivePortrait will render on the source portrait canvas", parserName);
                 }
             }
-            else _log.LogWarning("Optional model {Model}.onnx not found: LivePortrait will render on the source portrait background", ModelManager.FaceParserModel);
+            else _log.LogWarning("Optional face parser ({Fast}.onnx or {Full}.onnx) not found: LivePortrait will render on the source portrait background", ModelManager.FaceParserFastModel, ModelManager.FaceParserModel);
 
             _detector = new ScrfdFaceDetector(_detectorModel, _config.Options.DetectorSize);
             _motionInput = TensorData.Create(1, 3, MotionSize, MotionSize);

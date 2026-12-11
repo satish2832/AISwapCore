@@ -15,6 +15,10 @@ public sealed class ModelManager : IModelManager
     public const string OccluderModel = "xseg_1";
     /// <summary>Optional 512px head/hair/neck semantic parser (FaceFusion bisenet_resnet_34): composites LivePortrait head+hair onto live video background.</summary>
     public const string FaceParserModel = "bisenet_resnet_34";
+    /// <summary>Optional fast 512px head/hair/neck semantic parser (FaceFusion bisenet_resnet_18: ~7.7 ms on OpenVINO GPU).</summary>
+    public const string FaceParserFastModel = "bisenet_resnet_18";
+    /// <summary>Optional OpenVINO-compatible 5D-Tile variant of live_portrait_generator.onnx (bit-identical, 6x faster on Intel Arc GPU).</summary>
+    public const string LivePortraitGeneratorOpenVino = "live_portrait_generator_ov";
     /// <summary>AlphaFace swap model identifier.</summary>
     public const string AlphaFaceModel = "alphaface_256";
     /// <summary>512x512 float32 projection matrix required alongside alphaface_256.onnx.</summary>

@@ -141,7 +141,14 @@ public sealed partial class InferenceSettingsViewModel : ViewModelBase
         new("gpen_bfr_256", "GPEN-BFR-256 (Fast HD — recommended on Intel GPU)"),
         new("gfpgan_1.4", "GFPGAN 1.4 (512px Ultra HD — best on NVIDIA RTX)")
     };
-    public IReadOnlyList<ProviderChoice> Modes { get; } = new ProviderChoice[] { new(InferenceMode.Auto, "Auto (CUDA → DirectML GPU → CPU)"), new(InferenceMode.DirectMl, "DirectML GPU (Intel / AMD / NVIDIA DX12)"), new(InferenceMode.Cpu, "CPU"), new(InferenceMode.NvidiaGpu, "NVIDIA GPU (CUDA)") };
+    public IReadOnlyList<ProviderChoice> Modes { get; } = new ProviderChoice[]
+    {
+        new(InferenceMode.Auto, "Auto (CUDA → Intel OpenVINO GPU → DirectML GPU → CPU)"),
+        new(InferenceMode.OpenVino, "Intel OpenVINO GPU (fastest on Intel Core Ultra / Arc)"),
+        new(InferenceMode.DirectMl, "DirectML GPU (Intel / AMD / NVIDIA DX12)"),
+        new(InferenceMode.Cpu, "CPU"),
+        new(InferenceMode.NvidiaGpu, "NVIDIA GPU (CUDA)")
+    };
     public IReadOnlyList<PerformancePreset> Presets { get; } = Enum.GetValues<PerformancePreset>();
     public IReadOnlyList<FaceSelectionMode> Selections { get; } = Enum.GetValues<FaceSelectionMode>();
     public ObservableCollection<ProviderRow> Providers { get; } = new();

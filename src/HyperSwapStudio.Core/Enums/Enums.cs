@@ -1,7 +1,7 @@
 namespace HyperSwapStudio.Core.Enums;
 
-public enum InferenceMode { Auto, Cpu, DirectMl, NvidiaGpu }
-public enum ProviderKind { Cpu, DirectMl, Cuda }
+public enum InferenceMode { Auto, Cpu, DirectMl, OpenVino, NvidiaGpu }
+public enum ProviderKind { Cpu, DirectMl, OpenVino, Cuda }
 public enum PerformancePreset { LowLatency, Balanced, Quality }
 public enum FaceSelectionMode { Largest, CenterMost, All }
 public enum CameraState { Disconnected, Connecting, Streaming, Recovering, Failed }

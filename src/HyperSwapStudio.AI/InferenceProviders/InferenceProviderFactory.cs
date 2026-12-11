@@ -12,14 +12,17 @@ public sealed class InferenceProviderFactory : IInferenceProviderFactory
     private readonly ILogger _log;
     private readonly Func<IInferenceProvider> _cpuFactory;
     private readonly Func<IInferenceProvider> _directMlFactory;
+    private readonly Func<IInferenceProvider> _openVinoFactory;
     private readonly Func<IInferenceProvider> _cudaFactory;
 
     public InferenceProviderFactory(ILogger<InferenceProviderFactory>? logger = null,
-        Func<IInferenceProvider>? cpuFactory = null, Func<IInferenceProvider>? cudaFactory = null, Func<IInferenceProvider>? directMlFactory = null)
+        Func<IInferenceProvider>? cpuFactory = null, Func<IInferenceProvider>? cudaFactory = null, Func<IInferenceProvider>? directMlFactory = null,
+        Func<IInferenceProvider>? openVinoFactory = null)
     {
         _log = (ILogger?)logger ?? NullLogger.Instance;
         _cpuFactory = cpuFactory ?? (() => new CpuInferenceProvider(_log));
         _directMlFactory = directMlFactory ?? (() => new DirectMlInferenceProvider(0, _log));
+        _openVinoFactory = openVinoFactory ?? (() => new OpenVinoInferenceProvider("GPU", _log));
         _cudaFactory = cudaFactory ?? (() => new CudaInferenceProvider(0, _log));
     }
 
@@ -28,6 +31,8 @@ public sealed class InferenceProviderFactory : IInferenceProviderFactory
         var result = new List<ProviderInfo>();
         await using var cpu = _cpuFactory();
         result.Add(await cpu.InitializeAsync(ct));
+        await using var ov = _openVinoFactory();
+        result.Add(await ov.InitializeAsync(ct));
         await using var dml = _directMlFactory();
         result.Add(await dml.InitializeAsync(ct));
         await using var cuda = _cudaFactory();
@@ -38,6 +43,16 @@ public sealed class InferenceProviderFactory : IInferenceProviderFactory
     public async Task<ProviderSelection> SelectAsync(InferenceMode mode, string validationModelPath, bool allowCpuFallback, CancellationToken ct = default)
     {
         if (mode == InferenceMode.Cpu) return await SelectCpuAsync(false, null, ct);
+
+        if (mode == InferenceMode.OpenVino)
+        {
+            var (ovSel, ovFail, ovInfo) = await TryProviderAsync(_openVinoFactory, "Intel OpenVINO GPU", validationModelPath, ct);
+            if (ovSel is not null) return ovSel;
+            var failedInfo = ovInfo with { IsAvailable = false, Error = ovFail };
+            if (allowCpuFallback) return await SelectCpuAsync(true, $"Intel OpenVINO GPU mode unavailable: {ovFail} Using CPU instead.", ct);
+            return new ProviderSelection(null, failedInfo, false,
+                $"Intel OpenVINO GPU mode was selected but is unavailable: {ovFail}\nDo you want to fall back to CPU?", NeedsUserDecision: true);
+        }
 
         if (mode == InferenceMode.DirectMl)
         {
@@ -55,9 +70,11 @@ public sealed class InferenceProviderFactory : IInferenceProviderFactory
 
         if (mode == InferenceMode.Auto)
         {
+            var (ovSel, ovFail, _) = await TryProviderAsync(_openVinoFactory, "Intel OpenVINO GPU", validationModelPath, ct);
+            if (ovSel is not null) return ovSel;
             var (dmlSel, dmlFail, _) = await TryProviderAsync(_directMlFactory, "DirectML GPU", validationModelPath, ct);
             if (dmlSel is not null) return dmlSel;
-            return await SelectCpuAsync(true, $"GPU not used (CUDA: {cudaFail}; DirectML: {dmlFail})", ct, silent: true);
+            return await SelectCpuAsync(true, $"GPU not used (CUDA: {cudaFail}; OpenVINO: {ovFail}; DirectML: {dmlFail})", ct, silent: true);
         }
 
         // NvidiaGpu explicitly requested but unusable.

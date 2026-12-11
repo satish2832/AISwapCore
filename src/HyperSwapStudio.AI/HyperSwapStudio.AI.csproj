@@ -4,13 +4,15 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- Build flavor: dotnet build -p:OnnxRuntimeFlavor=DirectMl|Cpu|Gpu  (default DirectMl: runs on any DX12 GPU with built-in CPU fallback). -->
+    <!-- Build flavor: dotnet build -p:OnnxRuntimeFlavor=DirectMl|Cpu|Gpu  (default DirectMl: includes Intel OpenVINO GPU + DirectML DX12 GPU + CPU fallback). -->
     <OnnxRuntimeFlavor Condition="'$(OnnxRuntimeFlavor)' == ''">DirectMl</OnnxRuntimeFlavor>
-    <DefineConstants Condition="'$(OnnxRuntimeFlavor)' == 'DirectMl'">$(DefineConstants);ORT_DIRECTML</DefineConstants>
+    <DefineConstants Condition="'$(OnnxRuntimeFlavor)' == 'DirectMl'">$(DefineConstants);ORT_DIRECTML;OPENVINO</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" Condition="'$(OnnxRuntimeFlavor)' == 'Cpu'" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" Condition="'$(OnnxRuntimeFlavor)' == 'DirectMl'" />
+    <PackageReference Include="Sdcb.OpenVINO" Version="0.8.1" Condition="'$(OnnxRuntimeFlavor)' == 'DirectMl'" />
+    <PackageReference Include="Sdcb.OpenVINO.runtime.win-x64" Version="2026.2.0" Condition="'$(OnnxRuntimeFlavor)' == 'DirectMl'" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime.Gpu.Windows" Version="1.32.0" Condition="'$(OnnxRuntimeFlavor)' == 'Gpu'" />
     <PackageReference Include="System.IO.Hashing" Version="10.0.0" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />

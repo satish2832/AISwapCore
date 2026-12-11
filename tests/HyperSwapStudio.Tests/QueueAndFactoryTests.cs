@@ -67,8 +67,8 @@ public class FrameQueueTests
 
 public class ProviderFactoryTests
 {
-    private static InferenceProviderFactory Make(bool cudaAvailable, bool cudaFailsValidation = false, FakeProvider? cpuOut = null, bool directMlAvailable = false)
-        => new(null, () => cpuOut ?? new FakeProvider(ProviderKind.Cpu, true), () => new FakeProvider(ProviderKind.Cuda, cudaAvailable, cudaFailsValidation), () => new FakeProvider(ProviderKind.DirectMl, directMlAvailable));
+    private static InferenceProviderFactory Make(bool cudaAvailable, bool cudaFailsValidation = false, FakeProvider? cpuOut = null, bool directMlAvailable = false, bool openVinoAvailable = false)
+        => new(null, () => cpuOut ?? new FakeProvider(ProviderKind.Cpu, true), () => new FakeProvider(ProviderKind.Cuda, cudaAvailable, cudaFailsValidation), () => new FakeProvider(ProviderKind.DirectMl, directMlAvailable), () => new FakeProvider(ProviderKind.OpenVino, openVinoAvailable));
 
     [Fact]
     public async Task CpuMode_AlwaysCpu_EvenIfCudaWouldWork()
@@ -126,11 +126,19 @@ public class ProviderFactoryTests
     }
 
     [Fact]
+    public async Task Auto_PrefersOpenVinoOverDirectMl_WhenCudaMissingAndOpenVinoValidates()
+    {
+        var sel = await Make(cudaAvailable: false, directMlAvailable: true, openVinoAvailable: true).SelectAsync(InferenceMode.Auto, "m.onnx", false);
+        Assert.Equal(ProviderKind.OpenVino, sel.Info.Kind);
+    }
+
+    [Fact]
     public async Task ProbeAll_ReportsAllProviders_WithoutThrowing()
     {
         var infos = await Make(false).ProbeAllAsync(null);
-        Assert.Equal(3, infos.Count);
+        Assert.Equal(4, infos.Count);
         Assert.True(infos.Single(i => i.Kind == ProviderKind.Cpu).IsAvailable);
+        Assert.False(infos.Single(i => i.Kind == ProviderKind.OpenVino).IsAvailable);
         Assert.False(infos.Single(i => i.Kind == ProviderKind.DirectMl).IsAvailable);
         Assert.False(infos.Single(i => i.Kind == ProviderKind.Cuda).IsAvailable);
     }

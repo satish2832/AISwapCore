@@ -101,8 +101,17 @@ public class LivePortraitIntegrationTests
         Assert.Equal(astronaut.Width, res.Frame.Image.Width);
         Assert.Equal(astronaut.Height, res.Frame.Image.Height);
 
-        // When bisenet_resnet_34 is present, the live video background (outer corners) stays bit-identical while the head+hair changes!
-        bool hasParser = File.Exists(Path.Combine(dir, ModelManager.FaceParserModel + ".onnx"));
+        // Second (warm) frame verifies real steady-state latency on OpenVINO GPU (< 500 ms vs ~1450 ms on DirectML)
+        if (provider.Kind == ProviderKind.OpenVino)
+        {
+            using var inputFrame2 = new VideoFrame(astronaut.Clone(), 2, 0);
+            using var res2 = await engine.SwapAsync(new FaceSwapRequest(inputFrame2));
+            Assert.True(res2.InferenceMs < 500.0, $"expected fast OpenVINO GPU steady-state latency (< 500 ms), got {res2.InferenceMs:F1} ms");
+        }
+
+        // When bisenet_resnet_18 or bisenet_resnet_34 is present, the live video background (outer corners) stays bit-identical while the head+hair changes!
+        bool hasParser = File.Exists(Path.Combine(dir, ModelManager.FaceParserFastModel + ".onnx"))
+            || File.Exists(Path.Combine(dir, ModelManager.FaceParserModel + ".onnx"));
         if (hasParser)
         {
             var corner = new Rect(0, astronaut.Height - 64, 64, 64);
