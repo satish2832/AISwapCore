@@ -132,7 +132,8 @@ public sealed partial class InferenceSettingsViewModel : ViewModelBase
         new("hyperswap_1a_256", "HyperSwap 1A"),
         new("hyperswap_1b_256", "HyperSwap 1B"),
         new("hyperswap_1c_256", "HyperSwap 1C"),
-        new("alphaface_256", "AlphaFace (non-commercial research)")
+        new("alphaface_256", "AlphaFace (non-commercial research)"),
+        new("live_portrait_512", "LivePortrait 512 (Full Head + Hair + Skin + Lip Sync — MIT)")
     };
     public IReadOnlyList<FaceEnhancerChoice> Enhancers { get; } = new FaceEnhancerChoice[]
     {

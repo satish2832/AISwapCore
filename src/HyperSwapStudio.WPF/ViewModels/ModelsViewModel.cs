@@ -20,7 +20,7 @@ public sealed partial class ModelsViewModel : ViewModelBase
     public override string Title => "AI Models";
     public ObservableCollection<ModelRow> Models { get; } = new();
     public ObservableCollection<ProviderRow> Providers { get; } = new();
-    public IReadOnlyList<string> Versions { get; } = new[] { "hyperswap_1a_256", "hyperswap_1b_256", "hyperswap_1c_256", "alphaface_256" };
+    public IReadOnlyList<string> Versions { get; } = new[] { "hyperswap_1a_256", "hyperswap_1b_256", "hyperswap_1c_256", "alphaface_256", "live_portrait_512" };
 
     [ObservableProperty] private string _directory = "";
     [ObservableProperty] private string _version = "hyperswap_1a_256";
@@ -66,12 +66,16 @@ public sealed partial class ModelsViewModel : ViewModelBase
         var gfp = mm.OptionalStatus(ModelManager.Gfpgan14Model);
         Models.Add(new ModelRow(gfp.Name + " (optional)", gfp.Exists ? $"{gfp.SizeBytes / 1048576.0:F1} MB" : "–",
             gfp.Problem is null ? "Present: 512px Ultra HD face enhancer (best on NVIDIA RTX GPU)" : "Missing: GFPGAN 1.4 face enhancer unavailable", gfp.Problem is null ? "good" : "warn"));
+        var parser = mm.OptionalStatus(ModelManager.FaceParserModel);
+        Models.Add(new ModelRow(parser.Name + " (optional)", parser.Exists ? $"{parser.SizeBytes / 1048576.0:F1} MB" : "–",
+            parser.Problem is null ? "Present: keeps original live video background with LivePortrait head+hair" : "Missing: LivePortrait uses source portrait background", parser.Problem is null ? "good" : "warn"));
         Note = Version switch
         {
             "hyperswap_1a_256" => "HyperSwap 1A: balanced general checkpoint (~72 ms on DirectML GPU, ~750 ms on CPU).",
             "hyperswap_1b_256" => "HyperSwap 1B: stronger likeness and sharper facial detail.",
             "hyperswap_1c_256" => "HyperSwap 1C: highest HyperSwap source likeness transfer.",
             "alphaface_256" => "AlphaFace: pose-robust FFHQ model (requires alphaface_256.onnx + emp.npy; ~888 ms on DirectML GPU, ~6.1 s on CPU; best on NVIDIA RTX GPU).",
+            "live_portrait_512" => "LivePortrait 512 (MIT): animates 100% of the source portrait (hair, skin color, head, ears, lip sync) from your webcam (~1.2 s/frame on Intel DirectML GPU, ~25-35 FPS on NVIDIA RTX GPU).",
             _ => ""
         };
     }

@@ -13,6 +13,8 @@ public sealed class ModelManager : IModelManager
     public const string LandmarkModel = "peppa_wutz";
     /// <summary>Optional occlusion segmenter (FaceFusion xseg_1): keeps hands, glasses and microphones in front of the face.</summary>
     public const string OccluderModel = "xseg_1";
+    /// <summary>Optional 512px head/hair/neck semantic parser (FaceFusion bisenet_resnet_34): composites LivePortrait head+hair onto live video background.</summary>
+    public const string FaceParserModel = "bisenet_resnet_34";
     /// <summary>AlphaFace swap model identifier.</summary>
     public const string AlphaFaceModel = "alphaface_256";
     /// <summary>512x512 float32 projection matrix required alongside alphaface_256.onnx.</summary>
@@ -21,11 +23,25 @@ public sealed class ModelManager : IModelManager
     public const string Gpen256Model = "gpen_bfr_256";
     /// <summary>Optional 512px neural face enhancer (GFPGAN 1.4, best on NVIDIA RTX GPU).</summary>
     public const string Gfpgan14Model = "gfpgan_1.4";
+    /// <summary>LivePortrait 512px full-head animation engine identifier (KwaiVGI/LivePortrait, MIT license).</summary>
+    public const string LivePortraitModel = "live_portrait_512";
+    public const string LivePortraitFeatureExtractor = "live_portrait_feature_extractor";
+    public const string LivePortraitMotionExtractor = "live_portrait_motion_extractor";
+    public const string LivePortraitStitcher = "live_portrait_stitcher";
+    public const string LivePortraitGenerator = "live_portrait_generator";
     private const long MinPlausibleBytes = 1_000_000;
+    private const long MinSmallModelBytes = 50_000;
     private const long MinEmpBytes = 512 * 512 * 4;
 
     public static bool IsAlphaFace(string? modelName) =>
         !string.IsNullOrWhiteSpace(modelName) && modelName.StartsWith("alphaface", StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsLivePortrait(string? modelName) =>
+        !string.IsNullOrWhiteSpace(modelName) && modelName.StartsWith("live_portrait", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Returns the concrete ONNX path used to probe/validate an inference provider for the given model selection.</summary>
+    public string PrimaryModelPath(string swapModelName) =>
+        PathOf(IsLivePortrait(swapModelName) ? LivePortraitMotionExtractor : swapModelName);
 
     public string PathOfAsset(string fileName)
     {
@@ -59,6 +75,17 @@ public sealed class ModelManager : IModelManager
 
     public IReadOnlyList<ModelFileStatus> Validate(string swapModelName, bool verifyHashes)
     {
+        if (IsLivePortrait(swapModelName))
+        {
+            return new List<ModelFileStatus>
+            {
+                Check(LivePortraitFeatureExtractor, verifyHashes),
+                Check(LivePortraitMotionExtractor, verifyHashes),
+                Check(LivePortraitStitcher, verifyHashes, MinSmallModelBytes),
+                Check(LivePortraitGenerator, verifyHashes),
+                Check(DetectorModel, verifyHashes),
+            };
+        }
         var list = new List<ModelFileStatus> { Check(swapModelName, verifyHashes), Check(DetectorModel, verifyHashes), Check(EmbeddingModel, verifyHashes) };
         if (IsAlphaFace(swapModelName)) list.Add(CheckRawFile(AlphaFaceEmpFile, MinEmpBytes, verifyHashes));
         return list;
@@ -91,12 +118,12 @@ public sealed class ModelManager : IModelManager
         throw new ModelMissingException($"Required model files are not ready in '{ModelDirectory}'. {msg}. See MODEL_SETUP.md.");
     }
 
-    private ModelFileStatus Check(string name, bool verifyHash)
+    private ModelFileStatus Check(string name, bool verifyHash, long minBytes = MinPlausibleBytes)
     {
         var path = PathOf(name);
         if (!File.Exists(path)) return new ModelFileStatus(name, path, false, 0, false, "file not found");
         var size = new FileInfo(path).Length;
-        if (size < MinPlausibleBytes) return new ModelFileStatus(name, path, true, size, false, $"file too small ({size} bytes), likely a failed download");
+        if (size < minBytes) return new ModelFileStatus(name, path, true, size, false, $"file too small ({size} bytes), likely a failed download");
         if (!verifyHash) return new ModelFileStatus(name, path, true, size, false, null);
 
         var hashFile = Path.ChangeExtension(path, ".hash");

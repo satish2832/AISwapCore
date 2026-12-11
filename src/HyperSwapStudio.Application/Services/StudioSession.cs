@@ -102,12 +102,13 @@ public sealed class StudioSession : IAsyncDisposable
         mm.EnsureReady(s.ModelVersion);
 
         Report("Selecting inference provider…");
-        var sel = await _providers.SelectAsync(s.InferenceMode, mm.PathOf(s.ModelVersion), allowCpuFallback: false, ct).ConfigureAwait(false);
+        var probePath = mm.PrimaryModelPath(s.ModelVersion);
+        var sel = await _providers.SelectAsync(s.InferenceMode, probePath, allowCpuFallback: false, ct).ConfigureAwait(false);
         if (sel.NeedsUserDecision)
         {
             bool ok = confirm is not null && await confirm(sel.Message ?? "The selected provider is unavailable. Use CPU instead?").ConfigureAwait(false);
             if (!ok) throw new ProviderUnavailableException(sel.Info.Error ?? "The selected inference provider is unavailable.");
-            sel = await _providers.SelectAsync(s.InferenceMode, mm.PathOf(s.ModelVersion), allowCpuFallback: true, ct).ConfigureAwait(false);
+            sel = await _providers.SelectAsync(s.InferenceMode, probePath, allowCpuFallback: true, ct).ConfigureAwait(false);
         }
         if (sel.Provider is null) throw new ProviderUnavailableException(sel.Message ?? "No inference provider could be initialised.");
         if (sel.Message is not null) Report(sel.Message);

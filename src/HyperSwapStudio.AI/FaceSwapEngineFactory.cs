@@ -20,13 +20,15 @@ public sealed class FaceSwapEngineFactory : IFaceSwapEngineFactory
     }
 
     public IFaceSwapEngine Create(string modelVersion) =>
-        ModelManager.IsAlphaFace(modelVersion)
-            ? new AlphaFaceEngine(_managerFactory, _loggerFactory?.CreateLogger<AlphaFaceEngine>())
-            : new HyperSwapEngine(_managerFactory, _loggerFactory?.CreateLogger<HyperSwapEngine>());
+        ModelManager.IsLivePortrait(modelVersion)
+            ? new LivePortraitEngine(_managerFactory, _loggerFactory?.CreateLogger<LivePortraitEngine>())
+            : ModelManager.IsAlphaFace(modelVersion)
+                ? new AlphaFaceEngine(_managerFactory, _loggerFactory?.CreateLogger<AlphaFaceEngine>())
+                : new HyperSwapEngine(_managerFactory, _loggerFactory?.CreateLogger<HyperSwapEngine>());
 }
 
 /// <summary>
-/// Transparently switches between HyperSwapEngine and AlphaFaceEngine on InitializeAsync without touching
+/// Transparently switches between HyperSwapEngine, AlphaFaceEngine and LivePortraitEngine on InitializeAsync without touching
 /// VideoPipeline, camera capture, or OBS integration.
 /// </summary>
 public sealed class SwitchableFaceSwapEngine : IFaceSwapEngine
@@ -46,9 +48,12 @@ public sealed class SwitchableFaceSwapEngine : IFaceSwapEngine
 
     public async Task InitializeAsync(IInferenceProvider provider, EngineConfig config, CancellationToken ct = default)
     {
-        bool wantAlpha = ModelManager.IsAlphaFace(config.SwapModelName);
-        bool haveAlpha = _current is AlphaFaceEngine;
-        if (wantAlpha != haveAlpha)
+        bool match = ModelManager.IsLivePortrait(config.SwapModelName)
+            ? _current is LivePortraitEngine
+            : ModelManager.IsAlphaFace(config.SwapModelName)
+                ? _current is AlphaFaceEngine
+                : _current is HyperSwapEngine;
+        if (!match)
         {
             await _current.DisposeAsync().ConfigureAwait(false);
             _current = _factory.Create(config.SwapModelName);
