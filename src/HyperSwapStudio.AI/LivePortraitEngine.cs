@@ -162,6 +162,10 @@ public sealed class LivePortraitEngine : IFaceSwapEngine
 
     private Mat? _boxMask;
     private float _boxMaskBlur = -1f;
+    private Mat? _prevAlphaMask;
+    private int _prevMaskTrackId = -1;
+    private bool _hasPoseHistory;
+    private float _smoothPitch, _smoothYaw, _smoothRoll;
     private Mat? _prevGray;
     private int _lockedTrack = -1;
     private volatile bool _needsDetection = true;
@@ -215,10 +219,11 @@ public sealed class LivePortraitEngine : IFaceSwapEngine
             }
             _generatorModel = await provider.LoadModelAsync(genPath, heavyOpts, ct).ConfigureAwait(false);
 
-            // Prefer fast bisenet_resnet_18 (~7.7 ms on OpenVINO GPU), falling back to bisenet_resnet_34.
-            string? parserName = File.Exists(_models.PathOf(ModelManager.FaceParserFastModel))
-                ? ModelManager.FaceParserFastModel
-                : File.Exists(_models.PathOf(ModelManager.FaceParserModel)) ? ModelManager.FaceParserModel : null;
+            // Prefer higher-accuracy bisenet_resnet_34 (clean hair & collar edges, ~50 ms on OpenVINO / ~4 ms on RTX),
+            // falling back to bisenet_resnet_18 if bisenet_resnet_34 is not installed.
+            string? parserName = File.Exists(_models.PathOf(ModelManager.FaceParserModel))
+                ? ModelManager.FaceParserModel
+                : File.Exists(_models.PathOf(ModelManager.FaceParserFastModel)) ? ModelManager.FaceParserFastModel : null;
             if (parserName is not null)
             {
                 try
@@ -319,6 +324,10 @@ public sealed class LivePortraitEngine : IFaceSwapEngine
                 _srcTranslation = tS;
                 _srcCanonicalKp = kpS;
                 _srcOrigKp = kpOrig;
+                _prevAlphaMask?.Dispose();
+                _prevAlphaMask = null;
+                _prevMaskTrackId = -1;
+                _hasPoseHistory = false;
             }
 
             _status = _status with { SourceLoaded = true };
@@ -407,12 +416,26 @@ public sealed class LivePortraitEngine : IFaceSwapEngine
             FillMotionInput(drvCrop, _motionInput.Data);
             var sw = Stopwatch.StartNew();
             var mDrv = _motionModel.Run(new Dictionary<string, TensorData> { ["input"] = _motionInput });
-            float pitch = Math.Clamp(mDrv[0].Data[0], -30f, 30f);
-            float yaw = Math.Clamp(mDrv[1].Data[0], -50f, 50f);
-            float roll = Math.Clamp(mDrv[2].Data[0], -25f, 25f);
+            float rawPitch = Math.Clamp(mDrv[0].Data[0], -30f, 30f);
+            float rawYaw = Math.Clamp(mDrv[1].Data[0], -50f, 50f);
+            // face.Affine already un-rotates live head roll, so damp residual roll to prevent double-rotation wobble.
+            float rawRoll = Math.Clamp(mDrv[2].Data[0], -10f, 10f) * 0.4f;
+            if (!_hasPoseHistory || _prevMaskTrackId != face.TrackId)
+            {
+                _smoothPitch = rawPitch; _smoothYaw = rawYaw; _smoothRoll = rawRoll;
+                _hasPoseHistory = true;
+            }
+            else
+            {
+                const float poseAlpha = 0.72f;
+                _smoothPitch = poseAlpha * rawPitch + (1f - poseAlpha) * _smoothPitch;
+                _smoothYaw = poseAlpha * rawYaw + (1f - poseAlpha) * _smoothYaw;
+                _smoothRoll = poseAlpha * rawRoll + (1f - poseAlpha) * _smoothRoll;
+            }
+            // Keep facial expressions (lips, jaw, blinks, eyebrows) un-smoothed for crisp, immediate lip sync.
             var exp = LivePortraitMath.LimitExpression(mDrv[5].Data);
 
-            var kpDriven = LivePortraitMath.TransformKeypoints(_srcCanonicalKp, LivePortraitMath.CreateRotation(pitch, yaw, roll), exp, _srcScale, _srcTranslation);
+            var kpDriven = LivePortraitMath.TransformKeypoints(_srcCanonicalKp, LivePortraitMath.CreateRotation(_smoothPitch, _smoothYaw, _smoothRoll), exp, _srcScale, _srcTranslation);
             var kpStitched = _stitcherModel.Run(new Dictionary<string, TensorData> { ["source"] = kpDriven, ["target"] = _srcOrigKp })[0];
             var genOut = _generatorModel.Run(new Dictionary<string, TensorData>
             {
@@ -443,22 +466,54 @@ public sealed class LivePortraitEngine : IFaceSwapEngine
                 var swParse = Stopwatch.StartNew();
                 using var anim8 = new Mat();
                 result.ConvertTo(anim8, MatType.CV_8UC3);
-                using var animHeadBin = _parser.ParseHeadHairMask(anim8, includeNeck: true);
+                var (animHeadBin, animNeckBin) = _parser.ParseHeadAndNeck(anim8);
+                using var _ah = animHeadBin;
+                using var _an = animNeckBin;
                 using var drvHeadBin = _parser.ParseHeadHairMask(drvCrop, includeNeck: false);
                 ms += swParse.Elapsed.TotalMilliseconds;
 
-                // Excess rim: regions where the live speaker's head/hair extends beyond the animated source head/hair.
-                excessMask = new Mat();
-                Cv2.Subtract(drvHeadBin, animHeadBin, excessMask);
-                using (var kDil = Cv2.GetStructuringElement(MorphShapes.Ellipse, new Size(15, 15)))
-                    Cv2.Dilate(excessMask, excessMask, kDil);
+                // Crisp hair/head alpha + softly feathered neck bottom so the collar transition melts smoothly into the live shirt.
+                using var headF = new Mat();
+                animHeadBin.ConvertTo(headF, MatType.CV_32FC1, 1.0 / 255.0);
+                Cv2.GaussianBlur(headF, headF, new Size(5, 5), 1.5);
 
-                using var animF = new Mat();
-                animHeadBin.ConvertTo(animF, MatType.CV_32FC1, 1.0 / 255.0);
-                Cv2.GaussianBlur(animF, animF, new Size(7, 7), 2.0);
+                using var neckF = new Mat();
+                animNeckBin.ConvertTo(neckF, MatType.CV_32FC1, 1.0 / 255.0);
+                ApplyBottomFade(neckF, animNeckBin);
+                Cv2.GaussianBlur(neckF, neckF, new Size(15, 15), 4.5);
+
+                using var combinedF = new Mat();
+                Cv2.Max(headF, neckF, combinedF);
+
                 var borderMask = GetBoxMask(0.06f);
                 finalMask = new Mat();
-                Cv2.Min(animF, borderMask, finalMask);
+                Cv2.Min(combinedF, borderMask, finalMask);
+
+                // Temporal EMA on the canonical 512x512 alpha mask removes frame-to-frame hair/collar edge shimmer.
+                if (_prevAlphaMask is not null && _prevMaskTrackId == face.TrackId)
+                {
+                    Cv2.AddWeighted(finalMask, 0.72, _prevAlphaMask, 0.28, 0.0, finalMask);
+                }
+                _prevAlphaMask?.Dispose();
+                _prevAlphaMask = finalMask.Clone();
+                _prevMaskTrackId = face.TrackId;
+
+                // Conservative excess-hair rim (head+hair only, never shoulders/collar) to prevent background smear glitches.
+                using var animCombinedBin = new Mat();
+                Cv2.BitwiseOr(animHeadBin, animNeckBin, animCombinedBin);
+                excessMask = new Mat();
+                Cv2.Subtract(drvHeadBin, animCombinedBin, excessMask);
+                int rawExcess = Cv2.CountNonZero(excessMask);
+                if (rawExcess > 80 && rawExcess < 40_000)
+                {
+                    using var kDil = Cv2.GetStructuringElement(MorphShapes.Ellipse, new Size(7, 7));
+                    Cv2.Dilate(excessMask, excessMask, kDil);
+                }
+                else
+                {
+                    excessMask.Dispose();
+                    excessMask = null;
+                }
 
                 return new SwappedCrop(result, face.TrackId, Stopwatch.GetTimestamp(), ms, null, finalMask) { ModelMask = excessMask };
             }
@@ -540,7 +595,52 @@ public sealed class LivePortraitEngine : IFaceSwapEngine
         Cv2.Inpaint(smallImg, smallMask, smallOut, 5, InpaintTypes.Telea);
         using var fullOut = new Mat();
         Cv2.Resize(smallOut, fullOut, new Size(rw, rh), 0, 0, InterpolationFlags.Linear);
-        fullOut.CopyTo(roi, roiMask);
+        // Feather the inpainted rim gently so there is no hard step against the live background.
+        using var softMask = new Mat();
+        roiMask.ConvertTo(softMask, MatType.CV_32FC1, 1.0 / 255.0);
+        Cv2.GaussianBlur(softMask, softMask, new Size(5, 5), 1.5);
+        BlendInPlace(roi, fullOut, softMask);
+    }
+
+    private static unsafe void BlendInPlace(Mat dst8, Mat src8, Mat alpha32)
+    {
+        int h = dst8.Rows, w = dst8.Cols;
+        byte* dp0 = (byte*)dst8.Data.ToPointer(); long ds = dst8.Step();
+        byte* sp0 = (byte*)src8.Data.ToPointer(); long ss = src8.Step();
+        byte* ap0 = (byte*)alpha32.Data.ToPointer(); long astep = alpha32.Step();
+        for (int y = 0; y < h; y++)
+        {
+            byte* d = dp0 + y * ds; byte* s = sp0 + y * ss; float* a = (float*)(ap0 + y * astep);
+            for (int x = 0; x < w; x++)
+            {
+                float wgt = Math.Clamp(a[x], 0f, 1f);
+                if (wgt <= 0.005f) continue;
+                int o = x * 3;
+                d[o] = (byte)(d[o] * (1f - wgt) + s[o] * wgt);
+                d[o + 1] = (byte)(d[o + 1] * (1f - wgt) + s[o + 1] * wgt);
+                d[o + 2] = (byte)(d[o + 2] * (1f - wgt) + s[o + 2] * wgt);
+            }
+        }
+    }
+
+    /// <summary>Fades out the lowest 25% of the neck mask smoothly so the neck melts naturally into the live collar/shirt.</summary>
+    private static unsafe void ApplyBottomFade(Mat neckF, Mat neckBin)
+    {
+        var bbox = Cv2.BoundingRect(neckBin);
+        if (bbox.Height < 12) return;
+        int fadeStart = bbox.Y + (int)(bbox.Height * 0.72f);
+        int fadeEnd = Math.Min(neckF.Rows - 1, bbox.Y + bbox.Height);
+        int span = Math.Max(1, fadeEnd - fadeStart);
+        byte* p0 = (byte*)neckF.Data.ToPointer();
+        long step = neckF.Step();
+        int cols = neckF.Cols;
+        for (int y = fadeStart; y <= fadeEnd; y++)
+        {
+            float factor = 1f - (float)(y - fadeStart) / span;
+            float* row = (float*)(p0 + y * step);
+            for (int x = bbox.X; x < Math.Min(cols, bbox.X + bbox.Width); x++)
+                row[x] *= factor;
+        }
     }
 
     public void ApplyLiveMouth(Mat composite, Mat original, SwappedCrop crop, TrackedFace face)
@@ -636,6 +736,7 @@ public sealed class LivePortraitEngine : IFaceSwapEngine
             _featureModel = null; _motionModel = null; _stitcherModel = null; _generatorModel = null; _parser = null;
             _srcFeatureVolume = null; _srcTranslation = null; _srcCanonicalKp = null; _srcOrigKp = null; _srcAffine = null;
             _sourcePortrait?.Dispose(); _sourcePortrait = null;
+            _prevAlphaMask?.Dispose(); _prevAlphaMask = null; _prevMaskTrackId = -1; _hasPoseHistory = false;
         }
         _detector = null; _detectorModel = null;
         lock (_maskGate) { _boxMask?.Dispose(); _boxMask = null; _boxMaskBlur = -1f; }

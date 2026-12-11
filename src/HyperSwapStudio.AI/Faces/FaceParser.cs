@@ -5,7 +5,7 @@ using OpenCvSharp;
 namespace HyperSwapStudio.AI.Faces;
 
 /// <summary>
-/// 19-class CelebAMask-HQ semantic face/head/hair parser (FaceFusion bisenet_resnet_34, 512x512).
+/// 19-class CelebAMask-HQ semantic face/head/hair parser (FaceFusion bisenet_resnet_34 / bisenet_resnet_18, 512x512).
 /// Used by LivePortraitEngine to composite the animated head + hair + ears + neck directly onto the original live video background.
 /// </summary>
 public sealed class FaceParser
@@ -27,7 +27,23 @@ public sealed class FaceParser
     /// Returns a clean 512x512 CV_8UC1 binary mask (0 or 255) of the head (skin, brows, eyes, glasses, ears, nose, mouth, hair, hat,
     /// and optionally neck), keeping only the largest connected component so stray background specks are eliminated.
     /// </summary>
-    public unsafe Mat ParseHeadHairMask(Mat cropBgr8, bool includeNeck = true)
+    public Mat ParseHeadHairMask(Mat cropBgr8, bool includeNeck = true)
+    {
+        var (head, neck) = ParseHeadAndNeck(cropBgr8);
+        if (!includeNeck) { neck.Dispose(); return head; }
+        using (neck)
+        {
+            Cv2.BitwiseOr(head, neck, head);
+            return KeepLargestComponent(head);
+        }
+    }
+
+    /// <summary>
+    /// Parses a 512x512 aligned head crop into separate clean binary masks:
+    /// HeadMask (face, ears, glasses, hair, hat — largest component) and NeckMask (neck &amp; necklace only, excluding clothing).
+    /// Separating neck lets the compositor apply a soft bottom fade into the live shirt/collar while keeping hair edges crisp.
+    /// </summary>
+    public unsafe (Mat HeadMask, Mat NeckMask) ParseHeadAndNeck(Mat cropBgr8)
     {
         Mat? resized = null;
         Mat src = cropBgr8;
@@ -58,10 +74,12 @@ public sealed class FaceParser
             }
 
             var logits = outputs[0].Data;
-            var raw = new Mat(Size, Size, MatType.CV_8UC1);
+            var rawHead = new Mat(Size, Size, MatType.CV_8UC1);
+            var rawNeck = new Mat(Size, Size, MatType.CV_8UC1);
             try
             {
-                byte* dst = (byte*)raw.Data.ToPointer();
+                byte* dh = (byte*)rawHead.Data.ToPointer();
+                byte* dn = (byte*)rawNeck.Data.ToPointer();
                 for (int i = 0; i < plane; i++)
                 {
                     int bestC = 0;
@@ -72,37 +90,25 @@ public sealed class FaceParser
                         if (v > bestV) { bestV = v; bestC = c; }
                     }
                     // 0=bg, 1..13=face/ears/eyes/nose/mouth, 14=neck, 15=necklace, 16=cloth, 17=hair, 18=hat
-                    bool keep = (bestC >= 1 && bestC <= 13) || bestC == 17 || bestC == 18 || (includeNeck && (bestC == 14 || bestC == 15));
-                    dst[i] = keep ? (byte)255 : (byte)0;
+                    bool isHead = (bestC >= 1 && bestC <= 13) || bestC == 17 || bestC == 18;
+                    bool isNeck = bestC == 14 || bestC == 15;
+                    dh[i] = isHead ? (byte)255 : (byte)0;
+                    dn[i] = isNeck ? (byte)255 : (byte)0;
                 }
 
-                // Close tiny internal pinholes (e.g., hair/eye boundary)
                 using (var k = Cv2.GetStructuringElement(MorphShapes.Ellipse, new Size(5, 5)))
-                    Cv2.MorphologyEx(raw, raw, MorphTypes.Close, k);
-
-                // Keep only the largest connected component to eliminate stray background islands
-                using var labels = new Mat();
-                using var stats = new Mat();
-                using var centroids = new Mat();
-                int count = Cv2.ConnectedComponentsWithStats(raw, labels, stats, centroids);
-                if (count <= 1) return raw;
-
-                int bestLabel = 1;
-                int bestArea = -1;
-                for (int lbl = 1; lbl < count; lbl++)
                 {
-                    int area = stats.At<int>(lbl, (int)ConnectedComponentsTypes.Area);
-                    if (area > bestArea) { bestArea = area; bestLabel = lbl; }
+                    Cv2.MorphologyEx(rawHead, rawHead, MorphTypes.Close, k);
+                    Cv2.MorphologyEx(rawNeck, rawNeck, MorphTypes.Close, k);
                 }
 
-                var clean = new Mat(Size, Size, MatType.CV_8UC1);
-                Cv2.Compare(labels, new Scalar(bestLabel), clean, CmpTypes.EQ);
-                raw.Dispose();
-                return clean;
+                var cleanHead = KeepLargestComponent(rawHead);
+                return (cleanHead, rawNeck);
             }
             catch
             {
-                raw.Dispose();
+                rawHead.Dispose();
+                rawNeck.Dispose();
                 throw;
             }
         }
@@ -111,5 +117,27 @@ public sealed class FaceParser
             contiguous?.Dispose();
             resized?.Dispose();
         }
+    }
+
+    private static Mat KeepLargestComponent(Mat binaryIn)
+    {
+        using var labels = new Mat();
+        using var stats = new Mat();
+        using var centroids = new Mat();
+        int count = Cv2.ConnectedComponentsWithStats(binaryIn, labels, stats, centroids);
+        if (count <= 1) return binaryIn;
+
+        int bestLabel = 1;
+        int bestArea = -1;
+        for (int lbl = 1; lbl < count; lbl++)
+        {
+            int area = stats.At<int>(lbl, (int)ConnectedComponentsTypes.Area);
+            if (area > bestArea) { bestArea = area; bestLabel = lbl; }
+        }
+
+        var clean = new Mat(binaryIn.Rows, binaryIn.Cols, MatType.CV_8UC1);
+        Cv2.Compare(labels, new Scalar(bestLabel), clean, CmpTypes.EQ);
+        binaryIn.Dispose();
+        return clean;
     }
 }

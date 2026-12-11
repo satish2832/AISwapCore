@@ -43,8 +43,17 @@ public sealed class CudaInferenceProvider : OnnxProviderBase
 
     protected override void ConfigureSession(SessionOptions options, ModelLoadOptions load)
     {
-        options.AppendExecutionProvider_CUDA(_deviceId); // throws if CUDA/cuDNN/driver libraries cannot be loaded
-        options.AppendExecutionProvider_CPU();            // explicit fallback for unsupported ops; reported in the logs by ORT
+        // Use HEURISTIC cuDNN search + kSameAsRequested arena so multi-model LivePortrait + BiSeNet starts fast and fits comfortably in 6-8 GB RTX VRAM.
+        using var cudaOpts = new OrtCUDAProviderOptions();
+        cudaOpts.UpdateOptions(new Dictionary<string, string>
+        {
+            ["device_id"] = _deviceId.ToString(),
+            ["cudnn_conv_algo_search"] = "HEURISTIC",
+            ["arena_extend_strategy"] = "kSameAsRequested",
+            ["do_copy_in_default_stream"] = "1",
+        });
+        options.AppendExecutionProvider_CUDA(cudaOpts); // throws if CUDA/cuDNN/driver libraries cannot be loaded
+        options.AppendExecutionProvider_CPU();          // explicit fallback for unsupported ops; reported in the logs by ORT
     }
 
     protected override Exception TranslateLoadFailure(string path, Exception ex)
